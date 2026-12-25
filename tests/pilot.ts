@@ -49,3 +49,18 @@ export function pilot(w: World, dodge = 1): Controls {
   c.y = fy / len;
   return c;
 }
+
+/** The same captain, who also goes for the nearest coin while nothing threatens. */
+export function collector(w: World): Controls {
+  const c = pilot(w, 0.8);
+  const p = w.player;
+  const danger = w.shots.some((s) => !s.mine && Math.hypot(s.x - p.x, s.y - p.y) < 240)
+    || w.charges.some((h) => Math.abs(h.x - p.x) < 110 && h.y < p.y + 60 && p.y - h.y < 240)
+    || w.mines.some((m) => Math.hypot(m.x - p.x, m.y - p.y) < 100);
+  if (danger || w.crates.length || !w.floating.length) return c;
+  // The last enemy stays afloat until the coins are in.
+  if (w.wave === w.level.waves.length && w.targets === 1 && !w.level.endless) c.fire = false;
+  const near = w.floating.reduce((a, b) => (Math.hypot(a.x - p.x, a.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? a : b));
+  const d = Math.max(1, Math.hypot(near.x - p.x, near.y - p.y));
+  return { ...c, x: (near.x - p.x) / d, y: (near.y - p.y) / d };
+}

@@ -14,7 +14,7 @@ interface Props {
   onStart(): void;
   onRetry(): void;
   onMute(): void;
-  onWaterline(y: number): void;
+  onWaterline(y: number, word: { right: number; height: number }): void;
 }
 
 export function Menu(p: Props) {
@@ -22,11 +22,11 @@ export function Menu(p: Props) {
   const root = useRef<HTMLElement>(null);
   const { onWaterline } = p;
 
-  // The sea behind the title sits exactly between "Sub" and "Below", also while the menu scrolls.
+  // The sea behind the title sits exactly between "Penny" and "Fathom", also while the menu scrolls.
   useEffect(() => {
     const place = () => {
       const box = below.current?.getBoundingClientRect();
-      if (box) onWaterline(box.top + box.height * 0.1);
+      if (box) onWaterline(box.top + box.height * 0.1, box);
     };
     place();
     const node = root.current!;
@@ -49,9 +49,10 @@ export function Menu(p: Props) {
       <div className="menu-grid">
         <div className="menu-lead">
           <h1 className="title">
-            <span>Sub</span> <span ref={below}>Below</span>
+            <span>Penny</span> <span ref={below}>Fathom</span>
           </h1>
-          <p className="intro">Point your submarine at enemy ships and submarines, fire, and move slowly so they can’t hear you.</p>
+          <p className="based">Based on Sub below</p>
+          <p className="intro">Point your submarine at enemy ships and submarines, fire, and move slowly so they can’t hear you. Collect floating coins, and clear every wave to finish the level.</p>
           {p.problem && <p className="problem" role="alert">{p.problem}</p>}
           {p.problem && !p.levels?.length ? (
             <button type="button" className="button primary" onClick={p.onRetry}>Load levels again</button>

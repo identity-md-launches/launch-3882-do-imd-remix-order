@@ -44,4 +44,6 @@ export const INK = {
   steelDeep: "#39426a",
   steelLight: "#cdd6ee",
   dark: "#081526",
+  coin: "#ffd24a",
+  coinDark: "#7a4a12",
 };

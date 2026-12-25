@@ -1,80 +1,93 @@
 # Validation
 
-Checked on 25 December 2026 against the final `dist/`, served from a subfolder over HTTP, in headless
-Chromium 161 on Linux with software rendering (2 cores). The scripts that drove the browser were temporary and
-are not part of the repository. `npm test` and `npm run build` are.
+Checked on 25 December 2026 against the built `dist/`, served from a subfolder over HTTP, in headless Chromium 161 on
+Linux with software rendering. The scripts that drove the browser were temporary and are not part of the repository.
+`npm test` and `npm run build` are.
 
 ## Scope
 
-The whole product: first screen, play, pause, results, levels and the level tool. One theme, English only.
+What the remix changed (coins, tasks, calls to the arcade, name, first screen, status panel, end screen, cover), and that
+a round still starts, plays and ends. The original game's own checks, such as difficulty, bad level files and blocked
+storage, were not repeated in the browser. Its automated tests still pass.
 
 ## Commands
 
 | Command | Result |
 | --- | --- |
 | `npm run build` | Pass: `tsc --noEmit` clean, `ok: 4 levels`, Vite build |
-| `npm test` | 13 of 13 pass |
-| `node tools/validate-level.mjs` on each level | `ok`, exit 0. Broken and missing files: problem named, exit 1 |
+| `npm test` | 22 of 22 pass: the 13 of the original and 9 for coins and tasks |
 | Design probe `taste.mjs` (320, 390, 1440 wide, reduced motion) | 16 of 16 pass |
+
+## A round
+
+A level has 100 coins and one task, so a full round is 1050 by the arcade's count, just over its limit of 1000. A simulated
+captain who also collects coins won First Patrol and Cold Layer in all 20 rounds each. Those rounds were worth 890 to 1050 and
+took 112 and 185 seconds on average. People will usually get less. Waiting on any level gave no coins and no task.
+
+Coins use their own random numbers, so the enemy does the same as in the original.
 
 ## Played in the browser
 
-- **Full rounds in real time.** First Patrol won with keyboard at 1280x800 (1:23, 4,880 points) and with
-  touch at 390x844 (1:34, 4,205 points), using real key and touch events. A script chose the moves. Mouse steering was
-  played for 50 seconds on First Patrol and 58 seconds on Cold Layer, without finishing.
-- **Fast-forwarded in the shipped page**, then used normally: win, loss, next level, best score, long night.
-- **Controls:** tab order, Start with Enter, D, Space, Shift, Escape, P, M, R, focus in and after dialogs, a stray
-  Space on the result, pause when the window loses focus.
-- **Rules of the order:** the first screen requests only `levels/index.json`. No audio context exists before
-  the first action. No links, no outside requests, no page scroll. The game plays in a frame. It plays with storage blocked.
-- **Bad data:** a level that fails the checks is skipped, named, and marked in the list. Bad list entries are left out.
-- **Sizes viewed:** 320x568, 360x640, 390x844, 844x390, 768x1024, 900x700, 1000x700, 1440x900, 2560x1300.
-- **Difficulty**, by simulated captains that differ in reaction time and dodging, 16 rounds each: the slowest one, which
-  never dodges, won First Patrol 16 times, Cold Layer 15 and Broken Ridge 3. Doing nothing loses on every level.
+A script chose the moves and sent real mouse, key and touch events. A recorder stood in for `window.PlayToEarn`.
+
+| Round | Result | Calls |
+| --- | --- | --- |
+| First Patrol, mouse, 1280x800 | Won in 2:09, 100 coins | 1 start, 100 coin, 1 task, 1 end |
+| First Patrol, mouse, in a frame, three rounds | All won, 91, 100 and 100 coins | Matched the end screen each time |
+| First Patrol, touch, 390x844 | Won in 6:30, 100 coins | 1 start, 100 coin, 1 task, 1 end |
+| First Patrol, keyboard, 1280x800 | Lost in wave 1, 18 coins | 1 start, 18 coin, 1 end |
+| Cold Layer, mouse, in a frame, without `PlayToEarn` | Played 110 seconds, not finished | None, no errors |
+| Broken Ridge, fast-forwarded in the page | Won, 100 coins | 1 start, 100 coin, 1 task, 1 end |
+| Long Night, fast-forwarded in the page | Five waves cleared, then left for the menu | 1 start, 100 coin, 1 task, 1 end |
+
+- The first, third, fourth and fifth rounds were played before the last layout and color fixes. The three framed rounds and the
+  fast-forwarded ones used the final build. The rules of the game did not change in between.
+- `task` always came before `end`. Restart from pause, R right after a loss, the next level and leaving for the menu each gave
+  one `end` for one `start`. The first screen gave no calls.
+- No console errors and no requests outside the site.
+- One further framed round stopped at 22 coins and its script did not record why. The script probably clicked Pause while
+  aiming at a ship behind it: a click there does pause the round, and Resume continues it. It did not happen again in nine more
+  browser rounds, or in 900 simulated rounds of that level.
+- **Sizes viewed:** 320x568, 390x844, 600x900, 740x360, 844x390, 667x375, 864x700, 1000x1000, 1152x1000, 1280x800, 1440x900.
+  Also measured for overlap: 360x640, 1024x768, 390x700, 700x600. With a score of 123,450 and 100 coins the status panel touched no button.
 
 ## Better Interface review
 
 | Domain | Status | Evidence |
 | --- | --- | --- |
-| Accessibility | Checked | Native buttons, radio buttons and dialog. Keyboard walk, focus ring viewed on Start and on a level. Targets 44px or more (radio buttons use their whole row). Reduced motion run |
-| Layout | Checked | Sizes above, no overflow at 320 |
-| Writing | Checked | All labels and messages read in the source |
-| Typography | Checked | Six sizes, two families, three weights. Fonts bundled |
+| Accessibility | Checked | Coins and tasks are text beside icons hidden from assistive tools. New numbers are not announced one by one. Coins stand still with reduced motion |
+| Layout | Checked | Sizes above. Start is on the first screen at each of them |
+| Writing | Checked | New labels and messages read in the source. "Coins" and "Tasks" everywhere |
+| Typography | Checked | No new sizes except a 68px title on phones held sideways |
 | Colors | Checked | Contrast measured, below |
-| UI | Checked | States viewed: chosen, focused, disabled level, recharging decoy, dialogs. Hover, press and forced colors read in the source only |
+| UI | Checked | Panel, pause window, end screens and notices viewed. Forced colors not viewed |
 
 ### Contrast
 
-| Pair | Lowest ratio |
-| --- | --- |
-| Text on surface, on raised surface | 14.67, 11.18 |
-| Muted text on surface, on raised surface | 10.59, 8.07 |
-| Text on the action color | 6.51 |
-| Status panel over the brightest sky: text, muted text | 10.35, 7.47 |
-| Intro sentence over the sea, sampled from the canvas at seven sizes | 5.30 |
-| "Choose a level" over the scene, sampled at seven sizes | 4.77 |
+Lowest ratio, sampled from the canvas behind the text at 320, 390, 740, 864, 1280 and 1440 wide.
 
-The cream wave line crosses the foot of "Sub" on purpose. The title has no reliable single ratio there.
+| Text | Lowest ratio |
+| --- | --- |
+| "Based on Sub below" | 5.52 |
+| Intro sentences | 6.01 |
+| "Choose a level", on its strip | 10.98 |
 
 ### Findings, all fixed
 
 | Severity | Where | Finding | Fix |
 | --- | --- | --- | --- |
-| High | `src/styles.css` `.hud:not([data-touch]) .panel` | The status panel covered ships, which are the targets | With a mouse it sits at the bottom left |
-| High | `src/game/render.ts` `follow` | At medium depth the view cut off ships and their alert marks | The camera holds on to the surface until a deeper dive |
-| Medium | `src/ui/App.tsx` focus effect | After resuming with Escape, focus fell to the page | The canvas takes focus once the dialog is gone |
-| Medium | `src/game/render.ts` `drawMenu` | The submarine crossed the intro sentence on wide screens | It moves in the gap between title and levels |
-| Medium | `src/game/looks.ts` `dusk` | "Choose a level" measured 4.28 at 900 wide | Darker horizon, now 4.77 |
-| Low | `src/game/render.ts` `popupText` | Points could appear under the status panel | Kept below it |
+| High | `src/styles.css` `.hud-buttons` | At 320 wide the wider status panel pushed Pause off the screen | The two buttons stand above each other under 36rem |
+| High | `src/styles.css` `.title` | At 740x360 Start was below the first screen | Smaller title on phones held sideways |
+| Medium | `src/styles.css` `.levels legend` | The wave line ran behind "Choose a level", contrast 1.37 | A dark strip behind it |
+| Medium | `src/game/render.ts` `drawMenu` | The submarine covered the last letter of the longer title | It keeps clear of the measured word |
+| Medium | `src/styles.css` `.title` | The "y" ran into the word below | More line height |
+| Medium | `src/styles.css` `.notice` | Notices lay over the status panel on phones held sideways | One row of gauges, or a lower notice |
+| Low | `src/game/looks.ts` `coinDark` | Coins had a weak edge on bright water | Darker rim |
 
 ## Not checked
 
+- The arcade itself. Only a recorder with the same four functions was used.
 - Real phones, Safari, Firefox, a screen reader session, and native 200% zoom.
-- Sound was not listened to. The audio context was seen to start after the first action and to stay absent before.
-- Frame rate on real graphics hardware. With software rendering and two browsers sharing two cores it averaged 40
-  frames per second at 1280x800 and 47 at 390x844. Script time per drawn frame was 1.4 ms at the 95th percentile.
-  The game lowers its resolution when frames keep arriving late.
+- Sound was not listened to.
+- Frame rate on real graphics hardware.
 - `og:image` is a relative address, because the site's final address is not known. Some link previews need a full one.
-- The menu scene moves without its own stop button. It stands still when the system asks for reduced motion.
-
-Complete for the stated scope, with the limits above.

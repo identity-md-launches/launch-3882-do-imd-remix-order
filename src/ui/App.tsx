@@ -6,6 +6,7 @@ import { loadIndex, loadLevel } from "../levels.ts";
 import { load, save } from "../storage.ts";
 import { Dialog } from "./Dialog.tsx";
 import { Hud } from "./Hud.tsx";
+import { CoinIcon, TaskIcon } from "./icons.tsx";
 import { Menu } from "./Menu.tsx";
 
 type Screen = "menu" | "play" | "paused" | "over";
@@ -72,9 +73,13 @@ export function App() {
           tell(touch ? "Drag to steer and aim. Tap Fire when a target has brackets." : "Steer with the arrow keys or the mouse. Fire with Space or a click.", 7);
         } else if (e.number === 1 && level?.layer != null && once("layer", "Ships above the wavy line hardly hear you below it.")) return;
         else if (e.total === null && e.round > 0 && (e.number - 1) % (level?.waves.length ?? 1) === 0) tell(`Wave ${e.number}. The enemy is faster now.`);
-        else tell(e.number === e.total ? "Last wave" : `Wave ${e.number}`);
+        else tell(e.number === e.total ? "Last wave. Get your coins before you sink the last enemy." : `Wave ${e.number}`, e.number === e.total ? 5 : undefined);
       } else if (e.kind === "heard") once("heard", "They heard you. Slow down, or drop a decoy.");
-      else if (e.kind === "cleared") tell(`Wave cleared, ${e.bonus} points`);
+      else if (e.kind === "task") tell(level?.endless ? `Task done: all ${level.waves.length} waves cleared` : "Task done: level finished", 4);
+      else if (e.kind === "cleared") {
+        // After the last wave of an endless level the finished task is the bigger news.
+        if (!level?.endless || (hud && hud.wave % level.waves.length !== 0)) tell(`Wave cleared, ${e.bonus} points`);
+      }
       else if (e.kind === "crate") once("crate", "Repair crate coming down. Pick it up to mend your hull.");
       else if (e.kind === "reinforced") tell("Another escort is on its way");
     },
@@ -188,7 +193,7 @@ export function App() {
     if (screen === "play") canvas.current?.focus({ preventScroll: true });
   }, [screen, level]);
 
-  const place = useCallback((y: number) => session.current?.setWaterline(y), []);
+  const place = useCallback((y: number, word: { right: number; height: number }) => session.current?.setWaterline(y, word), []);
   const playable = levels?.filter((l) => !broken.has(l.id)) ?? [];
   const next = result?.won ? playable[playable.findIndex((l) => l.id === level?.id) + 1] : undefined;
   const refocus = () => canvas.current?.focus({ preventScroll: true });
@@ -203,8 +208,8 @@ export function App() {
         />
       )}
       {screen !== "menu" && hud && (
-        <main aria-label="Sub Below">
-          <h1 className="hidden">Sub Below</h1>
+        <main aria-label="Penny Fathom">
+          <h1 className="hidden">Penny Fathom</h1>
           <Hud
             hud={hud} touch={touch} muted={muted} notice={notice}
             onMute={() => { toggleMute(); refocus(); }} onPause={pause}
@@ -230,6 +235,8 @@ export function App() {
               </>
             )}
             <div><dt>Stay hidden</dt><dd>Keep enemies outside the dashed circle</dd></div>
+            <div><dt>Coins</dt><dd>Steer into them</dd></div>
+            <div><dt>Task</dt><dd>{level.endless ? `Clear ${level.waves.length} waves in a row` : `Finish the level: clear all ${level.waves.length} waves`}</dd></div>
             <div><dt>Double points</dt><dd>Sink an enemy that hasn’t heard you</dd></div>
           </dl>
           <div className="dialog-actions">
@@ -243,6 +250,10 @@ export function App() {
         <Dialog title={result.won ? `${level.name} cleared` : "Your submarine was sunk"}>
           <p className="final"><span className="final-score">{result.score.toLocaleString("en")}</span> points</p>
           <p className="final-best">{result.record ? "New best score" : result.best ? `Best score ${result.best.toLocaleString("en")}` : "Sink one enemy to set a best score"}</p>
+          <dl className="haul">
+            <div><dt>Coins</dt><dd><CoinIcon />{result.coins}</dd></div>
+            <div><dt>Tasks</dt><dd><TaskIcon />{level.endless ? result.tasks : `${result.tasks} of 1`}</dd></div>
+          </dl>
           <dl className="keys">
             <div><dt>Enemies sunk</dt><dd>{result.sunk}</dd></div>
             <div><dt>{result.won ? "Time" : "Reached"}</dt><dd>{result.won ? time(result.time) : `Wave ${result.wave}`}</dd></div>

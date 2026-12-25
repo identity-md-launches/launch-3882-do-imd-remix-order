@@ -8,6 +8,8 @@ export class Sound {
   private hiss: AudioBuffer | null = null;
   private engine: { gain: GainNode; tone: OscillatorNode; filter: BiquadFilterNode } | null = null;
   private last = new Map<string, number>();
+  private run = 0; // coins picked up in quick succession, each a step higher
+  private runAt = 0;
   private muted: boolean;
 
   constructor(muted: boolean) {
@@ -119,6 +121,15 @@ export class Sound {
           if (e.won) [392, 494, 587, 784].forEach((f, i) => this.tone(f, f, 0.42, 0.22, "triangle", i * 0.14));
           else [330, 262, 196, 131].forEach((f, i) => this.tone(f, f * 0.94, 0.5, 0.22, "triangle", i * 0.2));
           break;
+        case "coin": {
+          this.run = now - this.runAt < 0.9 ? Math.min(this.run + 1, 9) : 0;
+          this.runAt = now;
+          const note = 1047 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][this.run]! / 12);
+          this.tone(note, note, 0.1, 0.13);
+          this.tone(note * 1.5, note * 1.5, 0.26, 0.1, "sine", 0.05);
+          break;
+        }
+        case "task": [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, f, 0.5, 0.12, "sine", 0.05 + i * 0.09)); break;
         case "crate": break;
       }
     }

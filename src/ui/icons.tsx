@@ -22,3 +22,15 @@ export const TorpedoPip = () => (
 export const HullPip = () => (
   <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 0l7 2.500V7c0 3.5-3 6-7 7-4-1-7-3.5-7-7V2.500z" fill="currentColor" /></svg>
 );
+
+export const CoinIcon = () => (
+  <svg className="coin-icon" viewBox="0 0 16 16" aria-hidden="true">
+    <circle cx="8" cy="8" r="8" fill="var(--color-coin-edge)" /><circle cx="8" cy="8" r="6.4" fill="var(--color-coin)" />
+    <path d="M4.300 6.600q1.850-2.800 3.700 0t3.700 0M4.300 10q1.850-2.800 3.700 0t3.700 0" fill="none" stroke="var(--color-coin-edge)" strokeWidth="1.500" strokeLinecap="round" />
+  </svg>
+);
+export const TaskIcon = () => (
+  <svg className="coin-icon" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M3.500 1v14M3.500 2.200h9.500l-2.600 3.300L13 8.800H3.500" fill="var(--color-coin)" stroke="var(--color-coin)" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);

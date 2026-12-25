@@ -1,4 +1,4 @@
-# Making a level for Sub Below
+# Making a level for Penny Fathom
 
 A level is one file, `levels/<id>.json`. The list the first screen shows is `levels/index.json`.
 No code changes are needed.
@@ -61,6 +61,12 @@ Each wave has 1 to 10 units.
 | `destroyer` | 3 | 300 | Drops three depth charges at a time |
 | `hunter` | 1 | 200 | Submarine. Comes to your depth and fires straight torpedoes |
 | `stalker` | 2 | 350 | Submarine. Fires slower torpedoes that follow you, or a decoy |
+
+## Coins and the task
+
+Coins need no fields. The game lays 100 of them in trails, a few more in each wave, and keeps them clear of mines and
+the seabed (`src/game/coins.ts`). Clearing the last wave finishes the level, which is its one task. In an endless level
+each time all waves are cleared counts as one.
 
 ## Advice
 

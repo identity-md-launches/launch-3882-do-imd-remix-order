@@ -6,6 +6,7 @@ import { STATS, type GameEvent, type World } from "./world.ts";
 interface Particle { x: number; y: number; vx: number; vy: number; r: number; life: number; full: number; kind: 0 | 1 | 2 }
 interface Popup { x: number; y: number; text: string; note: string; age: number }
 interface Ring { x: number; y: number; age: number; size: number }
+interface Spark { x: number; y: number; age: number }
 interface Plant { x: number; h: number; lean: number; rock: boolean }
 type Scenery = Pick<Level, "width" | "depth" | "floor" | "layer">;
 
@@ -31,6 +32,7 @@ export class Renderer {
   private particles: Particle[] = [];
   private popups: Popup[] = [];
   private rings: Ring[] = [];
+  private sparks: Spark[] = [];
   private plants: Plant[] = [];
   private scenery: Scenery | null = null;
   private shake = 0;
@@ -59,6 +61,11 @@ export class Renderer {
     this.viewH = this.height / this.scale;
   }
 
+  /** Room for the status panel at the top, which has a third row on very narrow screens. */
+  private get head() {
+    return this.width < 360 ? 164 : 122;
+  }
+
   /** Lowers the resolution when frames keep arriving late, so weak devices stay smooth. */
   watchSpeed(dt: number) {
     this.slow = dt > 0.024 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
@@ -77,6 +84,7 @@ export class Renderer {
     this.particles = [];
     this.popups = [];
     this.rings = [];
+    this.sparks = [];
     this.shake = this.hurtFlash = 0;
     this.lastX = world.player.x;
     this.lastY = world.player.y;
@@ -110,6 +118,11 @@ export class Renderer {
         this.popups.push({ x: e.x, y: e.y - 16, text: `+${e.points}`, note: "", age: 0 });
       } else if (e.kind === "repair") {
         this.popups.push({ x: e.x, y: e.y - 26, text: "Hull +1", note: "", age: 0 });
+      } else if (e.kind === "coin") {
+        this.sparks.push({ x: e.x, y: e.y, age: 0 });
+      } else if (e.kind === "task") {
+        this.popups.push({ x: e.x, y: e.y - 44, text: "Task done", note: "", age: 0 });
+        for (let i = 0; i < 12; i++) this.sparks.push({ x: e.x + Math.cos(i * 0.524) * 78, y: e.y + Math.sin(i * 0.524) * 56, age: -i * 0.03 });
       } else if (e.kind === "hurt") {
         this.hurtFlash = 1;
         this.shake = 10;
@@ -169,6 +182,12 @@ export class Renderer {
       ctx.restore();
     }
 
+    for (const c of world.floating) {
+      if (c.x < cx - 30 || c.x > cx + this.viewW + 30 || c.y < cy - 30 || c.y > cy + this.viewH + 30) continue;
+      const pop = this.calm ? 1 : Math.min(1, c.age * 3);
+      const y = c.y + (this.calm ? 0 : Math.sin(t * 1.6 + c.phase) * 4);
+      this.coin(c.x, y, 13 * pop, this.calm ? 1 : Math.cos(t * 1.8 + c.x * 0.012));
+    }
     if (!world.result) this.noise(world, t);
     const aim = world.result ? null : world.aimedAt();
     for (const u of world.units) {
@@ -233,7 +252,7 @@ export class Renderer {
   }
 
   /** The scene behind the first screen. The waterline sits at a given screen height. */
-  drawMenu(look: Look, dt: number, waterline: number) {
+  drawMenu(look: Look, dt: number, waterline: number, word: { right: number; height: number }) {
     const { ctx } = this;
     this.clock += dt;
     const t = this.clock;
@@ -250,18 +269,18 @@ export class Renderer {
     const k = this.scale * this.dpr;
     ctx.setTransform(k, 0, 0, k, -this.camX * k, -this.camY * k);
     const p = PALETTES[look];
-    // Beside the title where the levels sit in their own column, otherwise in the free corner.
+    // Beside the title where the levels sit in their own column, otherwise under its last letters.
     const flat = this.height < 480;
     const wide = this.width >= 864 || (this.width >= 608 && flat);
-    this.backdrop(p, this.menuScene, this.camX, this.camY, t, this.camX + this.viewW * (wide ? 0.49 : 0.8));
-    const shipX = this.camX + this.viewW * (wide ? 0.48 : 0.8);
+    const sx = this.camX + (wide ? (word.right + 12) / this.scale + 48 : this.viewW * 0.8);
+    const shipX = sx + (wide ? 8 : 0);
+    this.backdrop(p, this.menuScene, this.camX, this.camY, t, shipX);
     ctx.save();
     ctx.translate(shipX, this.swell(shipX, t, p));
     ctx.scale(-1, 1);
     drawShip(ctx, "freighter");
     ctx.restore();
-    const sx = this.camX + this.viewW * (wide ? 0.47 : 0.8);
-    const sy = (flat ? 48 : wide ? 96 : 56) / this.scale + Math.sin(t * 0.6) * 5;
+    const sy = (wide ? word.height * 0.52 : word.height * 1.08) / this.scale + Math.sin(t * 0.6) * 5;
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(-0.12 + Math.sin(t * 0.6) * 0.03);
@@ -572,6 +591,27 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** A gold coin with a wave stamped on it. turn runs from -1 to 1 while it spins. */
+  private coin(x: number, y: number, r: number, turn: number) {
+    if (r < 0.5) return;
+    const { ctx } = this;
+    ctx.globalAlpha = 0.2;
+    this.circle(x, y, r * 1.6, INK.coin);
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale((r / 13) * Math.max(0.28, Math.abs(turn)), r / 13);
+    this.circle(0, 0, 13, INK.coinDark);
+    this.circle(0, 0, 10.6, INK.coin);
+    ctx.strokeStyle = INK.coinDark;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (const wy of [-2.6, 3]) { ctx.moveTo(-6, wy); ctx.quadraticCurveTo(-3, wy - 4.6, 0, wy); ctx.quadraticCurveTo(3, wy + 4.6, 6, wy); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   /** Bubble trails. */
   private emit(world: World, dt: number) {
     if (dt <= 0) return;
@@ -599,6 +639,24 @@ export class Renderer {
       this.circle(r.x, r.y, radius * 0.55 * (1 - f), INK.you);
     }
     this.rings = this.rings.filter((r) => r.age < 0.5);
+    for (const s of this.sparks) {
+      s.age += dt;
+      const f = s.age / 0.45;
+      if (f <= 0 || f >= 1) continue;
+      ctx.globalAlpha = 1 - f;
+      ctx.strokeStyle = INK.coin;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = i * 0.785 + 0.39, near = 13 + f * 14, far = near + 9 * (1 - f);
+        ctx.moveTo(s.x + Math.cos(a) * near, s.y + Math.sin(a) * near);
+        ctx.lineTo(s.x + Math.cos(a) * far, s.y + Math.sin(a) * far);
+      }
+      ctx.stroke();
+      this.coin(s.x, s.y - f * 22, 13 * (1 - f), 1);
+    }
+    this.sparks = this.sparks.filter((s) => s.age < 0.45);
     for (const p of this.particles) {
       p.life -= dt;
       p.x += p.vx * dt;
@@ -625,7 +683,7 @@ export class Renderer {
       p.age += dt;
       ctx.globalAlpha = Math.min(1, (1.8 - p.age) * 2.5);
       if (ctx.globalAlpha <= 0 || p.age >= 1.8) continue;
-      const y = Math.max(this.camY + 122 / this.scale, p.y - p.age * 26);
+      const y = Math.max(this.camY + this.head / this.scale, p.y - p.age * 26);
       const x = Math.max(this.camX + 80, Math.min(this.camX + this.viewW - 80, p.x));
       ctx.strokeStyle = INK.dark;
       ctx.fillStyle = INK.light;
@@ -642,10 +700,11 @@ export class Renderer {
   private overlay(world: World, stick: Stick | null, cx: number, cy: number) {
     const { ctx, dpr, scale, width: w, height: h } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const point = (x: number, y: number, color: string, big: boolean) => {
+    const point = (x: number, y: number, color: string, big: boolean, coin = false) => {
       const sx = (x - cx) * scale, sy = (y - cy) * scale;
       if (sx > -10 && sx < w + 10 && sy > -10 && sy < h + 10) return;
-      const px = Math.max(18, Math.min(w - 18, sx)), py = Math.max(110, Math.min(h - 150, sy));
+      const px = Math.max(18, Math.min(w - 18, sx)), py = Math.max(this.head - 12, Math.min(h - 150, sy));
+      if (coin) this.coin(px - Math.sign(sx - px) * 22, py - (sx === px ? Math.sign(sy - py) * 22 : 0), 9, 1);
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(Math.atan2(sy - py, sx - px));
@@ -661,6 +720,15 @@ export class Renderer {
     if (!world.result) {
       for (const u of world.units) point(u.x, u.sub ? u.y : 0, u.aware > 0 ? INK.danger : INK.steelLight, u.aware > 0);
       for (const c of world.crates) point(c.x, c.y, INK.you, true);
+      // With no coin in view, one arrow shows the way to the nearest.
+      let next: { x: number; y: number } | null = null, near = Infinity;
+      for (const c of world.floating) {
+        const d = Math.hypot(c.x - world.player.x, c.y - world.player.y);
+        if (d < near) { near = d; next = c; }
+        const sx = (c.x - cx) * scale, sy = (c.y - cy) * scale;
+        if (sx > 0 && sx < w && sy > 0 && sy < h) { next = null; break; }
+      }
+      if (next) point(next.x, next.y, INK.coin, true, true);
     }
     if (stick) {
       ctx.globalAlpha = 0.35;

@@ -1,5 +1,6 @@
 // Owns the frame loop and connects the simulation to the screen, the sound and the interface.
 import type { Level, Look } from "../../tools/level-rules.mjs";
+import { arcade } from "../arcade.ts";
 import { Input } from "./input.ts";
 import { Renderer } from "./render.ts";
 import { Sound } from "./sound.ts";
@@ -15,6 +16,8 @@ export interface Hud {
   tubes: number;
   decoy: number; // 0 to 10, 10 is ready
   chain: number;
+  coins: number;
+  tasks: number;
   heard: boolean;
 }
 
@@ -42,6 +45,7 @@ export class Session {
   private hud: Hud | null = null;
   private menuLook: Look = "dusk";
   private waterline = 260;
+  private word = { right: 300, height: 100 }; // the part of the title under water
   private readonly still = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(canvas: HTMLCanvasElement, muted: boolean, events: SessionEvents) {
@@ -58,6 +62,7 @@ export class Session {
   }
 
   destroy() {
+    arcade.end();
     cancelAnimationFrame(this.frame);
     this.still.removeEventListener("change", this.motionChanged);
     window.removeEventListener("resize", this.resized);
@@ -74,6 +79,7 @@ export class Session {
     this.renderer.reset(this.world);
     this.input.setActive(true);
     this.publish(this.world);
+    arcade.start();
   }
 
   pause(paused: boolean) {
@@ -84,14 +90,16 @@ export class Session {
   }
 
   menu() {
+    arcade.end();
     this.world = null;
     this.paused = false;
     this.input.setActive(false);
     this.sound.hum(0);
   }
 
-  setWaterline(y: number) {
+  setWaterline(y: number, word: { right: number; height: number }) {
     this.waterline = y;
+    this.word = word;
   }
 
   private readonly motionChanged = () => {
@@ -117,7 +125,7 @@ export class Session {
     if (document.hidden) return;
     const { world, renderer } = this;
     if (!world) {
-      renderer.drawMenu(this.menuLook, renderer.calm ? 0 : dt, this.waterline);
+      renderer.drawMenu(this.menuLook, renderer.calm ? 0 : dt, this.waterline, this.word);
       return;
     }
     if (!this.paused) {
@@ -132,7 +140,10 @@ export class Session {
         world.events = [];
         renderer.react(events);
         this.sound.react(events);
-        for (const e of events) this.events.event(e);
+        for (const e of events) {
+          if (e.kind === "coin" || e.kind === "task" || e.kind === "end") arcade[e.kind]();
+          this.events.event(e);
+        }
       }
       this.sound.hum(world.result ? 0 : world.player.noise);
       this.publish(world);
@@ -160,6 +171,8 @@ export class Session {
       tubes: p.tubes,
       decoy: Math.floor((1 - p.decoy / PLAYER.decoyWait) * 10),
       chain: world.chain,
+      coins: world.coins,
+      tasks: world.tasks,
       heard: world.units.some((u) => u.aware > 0),
     };
     const old = this.hud;

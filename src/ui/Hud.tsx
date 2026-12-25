@@ -1,6 +1,6 @@
 import type { Hud as Numbers } from "../game/session.ts";
 import { PLAYER } from "../game/world.ts";
-import { HullPip, PauseIcon, SoundOff, SoundOn, TorpedoPip } from "./icons.tsx";
+import { CoinIcon, HullPip, PauseIcon, SoundOff, SoundOn, TaskIcon, TorpedoPip } from "./icons.tsx";
 
 interface Props {
   hud: Numbers;
@@ -43,6 +43,14 @@ export function Hud({ hud, touch, muted, notice, onMute, onPause, onFire, onDeco
           </div>
           <Pips label="Hull" value={hud.hull} max={hud.maxHull} kind="hull" />
           <Pips label="Torpedoes" value={hud.tubes} max={PLAYER.tubes} kind="torpedo" />
+          <div className="gauge coins">
+            <span className="gauge-label">Coins</span>
+            <span className="gauge-value"><CoinIcon />{hud.coins}</span>
+          </div>
+          <div className="gauge tasks">
+            <span className="gauge-label">Tasks</span>
+            <span className="gauge-value"><TaskIcon />{hud.waves ? `${hud.tasks} of 1` : hud.tasks}</span>
+          </div>
         </div>
         <div className="hud-buttons">
           <button type="button" className="icon-button" onClick={onMute} aria-label={muted ? "Turn sound on" : "Turn sound off"}>

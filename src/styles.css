@@ -28,6 +28,8 @@
   --coral-500: #ff6b4a;
   --coral-400: #ff8468;
   --pink-400: #ff7ab0;
+  --gold-400: #ffd24a;
+  --gold-700: #7a4a12;
 
   /* Roles. src/game/looks.ts holds the same action, text and danger colors for the canvas. */
   --color-bg: var(--ink-950);
@@ -41,6 +43,8 @@
   --color-action-text: var(--ink-950);
   --color-focus: var(--sand-50);
   --color-danger: var(--pink-400);
+  --color-coin: var(--gold-400);
+  --color-coin-edge: var(--gold-700);
 
   --font-body: "Barlow", system-ui, sans-serif;
   --font-display: "Big Shoulders Stencil", "Barlow", system-ui, sans-serif;
@@ -138,15 +142,17 @@ kbd { font: inherit; font-size: var(--text-small); padding: 0 var(--space-2); bo
   align-content: start;
   gap: var(--space-6);
 }
-.title { font-family: var(--font-display); font-weight: 800; font-size: var(--text-title); line-height: 0.86; letter-spacing: -0.01em; }
-.title span { display: block; }
+.title { font-family: var(--font-display); font-weight: 800; font-size: var(--text-title); line-height: 0.98; letter-spacing: -0.01em; }
+.title span { display: block; inline-size: fit-content; }
 .menu-lead { display: grid; justify-items: start; gap: var(--space-4); }
+.based { font-size: var(--text-small); margin-block-start: calc(-1 * var(--space-2)); }
 .intro { font-size: var(--text-lead); line-height: 1.4; max-inline-size: 34rem; text-wrap: pretty; }
 .menu-lead .button { min-inline-size: 11rem; min-block-size: 3.5rem; font-size: var(--text-lead); }
 .problem { padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); background: var(--color-surface); max-inline-size: 34rem; }
 
 .levels { margin: 0; padding: 0; border: 0; min-inline-size: 0; display: grid; gap: var(--space-2); align-content: start; }
-.levels legend { padding: 0; margin-block-end: var(--space-2); font-weight: 600; }
+/* On its own dark strip, because the waterline can run behind it. */
+.levels legend { padding: 0 var(--space-3); margin-block-end: var(--space-2); border-radius: var(--radius-control); background: rgb(8 21 38 / 0.82); font-weight: 600; }
 .level {
   position: relative;
   display: grid;
@@ -173,12 +179,15 @@ kbd { font: inherit; font-size: var(--text-small); padding: 0 var(--space-2); bo
 
 @media (min-width: 54rem) {
   .menu-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 25rem); column-gap: 4rem; padding-inline: var(--space-8); align-content: center; align-items: end; }
+  /* The longer word has to fit in its column with room for the submarine beside it. */
+  .title { font-size: clamp(5.75rem, min((100vw - 33rem) / 3.6, 19vh), 11.5rem); }
 }
 /* Phones on their side: little height, so the title shrinks and the levels move beside it. */
 @media (min-width: 38rem) and (max-height: 30rem) {
   .menu-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); column-gap: var(--space-8); align-content: start; align-items: start; padding-block-start: var(--space-4); }
   .menu-grid .levels { margin-block-start: 3rem; }
   .menu-lead { gap: var(--space-3); }
+  .title { font-size: 4.25rem; }
   .intro { font-size: var(--text-body); }
 }
 
@@ -191,13 +200,32 @@ kbd { font: inherit; font-size: var(--text-small); padding: 0 var(--space-2); bo
 .gauge { display: grid; align-content: start; min-inline-size: 5.25rem; line-height: 1.25; }
 .gauge-label { font-size: var(--text-small); color: var(--color-text-muted); white-space: nowrap; }
 .gauge-value, .score-value { font-weight: 600; white-space: nowrap; }
+.coin-icon { display: inline-block; inline-size: 0.875rem; block-size: 0.875rem; margin-inline-end: 0.375rem; vertical-align: -0.0625rem; }
 .pips { display: flex; gap: 0.1875rem; block-size: 1.25rem; align-items: center; }
 .pip { display: block; color: var(--color-text); }
 .pip.spent { opacity: 0.28; }
 .pip svg { display: block; block-size: 0.875rem; inline-size: auto; }
 .pips.torpedo svg { block-size: 0.5625rem; }
+/* Coins and tasks get a third column as soon as it fits. With a mouse the panel shares its row with Decoy. */
+@media (min-width: 36rem) {
+  .panel { grid-template-columns: repeat(3, auto); }
+  .panel .coins { grid-area: 1 / 3; }
+  .panel .tasks { grid-area: 2 / 3; }
+}
+@media (min-width: 22.5rem) and (max-width: 35.99rem) {
+  .hud[data-touch] .panel { grid-template-columns: repeat(3, auto); column-gap: var(--space-3); }
+  .hud[data-touch] .coins { grid-area: 1 / 3; }
+  .hud[data-touch] .tasks { grid-area: 2 / 3; }
+  .hud[data-touch] .panel :is(.coins, .tasks) { min-inline-size: 0; }
+}
+@media (max-width: 35.99rem) { .hud[data-touch] .hud-buttons { flex-direction: column; } }
 @media (min-width: 46rem) {
-  .panel { grid-template-columns: repeat(4, auto); gap: var(--space-8); padding: var(--space-2) var(--space-4); }
+  .hud[data-touch] .panel { grid-template-columns: repeat(6, auto); }
+  .hud[data-touch] .panel :is(.coins, .tasks) { grid-area: auto; min-inline-size: 3.5rem; }
+}
+@media (min-width: 52rem) {
+  .panel, .hud[data-touch] .panel { grid-template-columns: repeat(6, auto); gap: var(--space-6); padding: var(--space-2) var(--space-4); }
+  .panel :is(.coins, .tasks) { grid-area: auto; min-inline-size: 3.5rem; }
 }
 
 /* With a mouse the numbers sit at the seabed, so they never cover ships. Under touch they stay on
@@ -224,6 +252,7 @@ kbd { font: inherit; font-size: var(--text-small); padding: 0 var(--space-2); bo
   transition: opacity 150ms ease-out;
 }
 .notice[data-shown] { opacity: 1; }
+@media (max-height: 30rem) and (max-width: 45.99rem) { .hud[data-touch] .notice { inset-block-start: 7.5rem; } }
 .notice:empty { visibility: hidden; }
 
 .hud-actions { position: absolute; inset-block-end: var(--edge-bottom); inset-inline-end: var(--edge-end); display: flex; align-items: flex-end; gap: var(--space-3); }
@@ -267,6 +296,10 @@ kbd { font: inherit; font-size: var(--text-small); padding: 0 var(--space-2); bo
 .final { margin-block-start: var(--space-3); }
 .final-score { font-family: var(--font-display); font-weight: 800; font-size: var(--text-score); line-height: 1; }
 .final-best { color: var(--color-text-muted); }
+.haul { margin-block-start: var(--space-4); display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.haul div { padding: var(--space-2) var(--space-4); border-radius: var(--radius-control); background: var(--color-surface-raised); }
+.haul dt { font-size: var(--text-small); color: var(--color-text-muted); }
+.haul dd { font-size: var(--text-lead); font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .keys { margin-block: var(--space-4) var(--space-6); display: grid; gap: var(--space-2); }
 .keys div { display: flex; justify-content: space-between; gap: var(--space-4); }
 .keys dt { color: var(--color-text-muted); white-space: nowrap; }
@@ -277,6 +310,8 @@ kbd { font: inherit; font-size: var(--text-small); padding: 0 var(--space-2); bo
   .dialog-actions { grid-auto-flow: column; }
   .dialog-actions .button { padding-inline: var(--space-3); }
   .keys { margin-block: var(--space-2) var(--space-3); gap: var(--space-1); }
+  .haul { margin-block-start: var(--space-2); }
+  .haul div { display: flex; justify-content: space-between; align-items: baseline; padding-block: var(--space-1); }
 }
 
 @media (prefers-reduced-motion: reduce) {

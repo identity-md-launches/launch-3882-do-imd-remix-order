@@ -1,6 +1,6 @@
 // Best scores and settings stay in this browser. Some frames block storage, so every access may fail;
 // the game then remembers them until the page closes.
-const KEY = "sub-below";
+const KEY = "penny-fathom";
 
 export interface Saved {
   best: Record<string, number>;

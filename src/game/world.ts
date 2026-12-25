@@ -1,6 +1,7 @@
 // The simulation. No DOM, no canvas, no clock of its own: step() moves the world by dt seconds and
 // queues events that the renderer, the sound and the interface react to.
 import { UNIT_KINDS, floorDepthAt, type Level, type UnitSpec, type UnitType } from "../../tools/level-rules.mjs";
+import { COIN_REACH, layCoins, type Coin } from "./coins.ts";
 
 export interface Controls {
   /** Steering, each from -1 to 1. The length of the vector is the throttle. */
@@ -92,6 +93,8 @@ export type GameEvent =
   | { kind: "repair"; x: number; y: number }
   | { kind: "hurt"; x: number; y: number; hull: number }
   | { kind: "splash"; x: number }
+  | { kind: "coin"; x: number; y: number }
+  | { kind: "task"; x: number; y: number }
   | { kind: "end"; won: boolean };
 
 export interface Result {
@@ -102,6 +105,8 @@ export interface Result {
   time: number;
   hullBonus: number;
   timeBonus: number;
+  coins: number;
+  tasks: number;
 }
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -130,10 +135,13 @@ export class World {
   mines: Mine[];
   decoys: Decoy[] = [];
   crates: Crate[] = [];
+  floating: Coin[] = [];
   wrecks: Wreck[] = [];
   events: GameEvent[] = [];
   score = 0;
   sunk = 0;
+  coins = 0; // picked up in this round
+  tasks = 0; // levels finished in this round
   time = 0;
   wave = 0; // 0 before the first wave, then 1, 2, 3 ...
   round = 0; // how many times an endless level has started over
@@ -146,10 +154,12 @@ export class World {
   private stalled = 0;
   private nextId = 1;
   private readonly rand: () => number;
+  private readonly coinRand: () => number; // apart from rand, so coins never change what the enemy does
 
   constructor(level: Level, seed: number) {
     this.level = level;
     this.rand = random(seed);
+    this.coinRand = random(seed ^ 0x5f3759df);
     this.mines = level.mines.map((m) => ({ ...m, phase: this.rand() * 6 }));
     this.player = {
       x: level.start.x, y: level.start.y, vx: 0, vy: 0,
@@ -267,6 +277,12 @@ export class World {
         this.events.push({ kind: "repair", x: crate.x, y: crate.y });
       }
     }
+    if (!this.result) this.floating = this.floating.filter((coin) => {
+      if (Math.hypot(coin.x - p.x, coin.y - p.y) >= COIN_REACH) return true;
+      this.coins++;
+      this.events.push({ kind: "coin", x: coin.x, y: coin.y });
+      return false;
+    });
   }
 
   /** Sends in waves and decides when the round is over. */
@@ -287,6 +303,8 @@ export class World {
       const bonus = 100 + 50 * ((this.wave - 1) % total);
       this.score += bonus;
       if (!this.level.endless && this.wave >= total) return this.finish(true);
+      // An endless level has no finish, so each time all its waves are cleared counts as one.
+      if (this.wave % total === 0) this.completeTask();
       this.events.push({ kind: "cleared", bonus });
       this.breather = 3;
       if (this.player.hull < this.level.hull) {
@@ -329,6 +347,7 @@ export class World {
       const deep = this.floorAt(from === "left" ? 0 : this.level.width) - 80;
       this.pending.push({ spec: i % 2 ? { type: "escort", from, after: 0 } : { type: "hunter", from, after: 0, depth: Math.min(deep, 200 + i * 110) }, at: 5 + i * 3 });
     }
+    this.floating.push(...layCoins(this.level, this.wave, this.floating, this.mines, this.player, this.coinRand));
     this.quiet = 0;
     this.stalled = 0;
     this.events.push({ kind: "wave", number: this.wave, total: endless ? null : waves.length, round: this.round });
@@ -601,6 +620,7 @@ export class World {
   }
 
   private moveRest(dt: number) {
+    for (const coin of this.floating) coin.age += dt;
     for (const d of this.decoys) { d.life -= dt; d.y += Math.sin(this.time * 3) * 8 * dt; }
     this.decoys = this.decoys.filter((d) => d.life > 0);
     for (const c of this.crates) {
@@ -630,12 +650,19 @@ export class World {
     if (p.hull <= 0) this.finish(false);
   }
 
+  private completeTask() {
+    if (this.result) return;
+    this.tasks++;
+    this.events.push({ kind: "task", x: this.player.x, y: this.player.y });
+  }
+
   private finish(won: boolean) {
     if (this.result) return;
+    if (won) this.completeTask();
     const hullBonus = won ? this.player.hull * 200 : 0;
     const timeBonus = won ? Math.max(0, Math.round(this.level.par - this.time)) * 5 : 0;
     this.score += hullBonus + timeBonus;
-    this.result = { won, score: this.score, sunk: this.sunk, wave: this.wave, time: this.time, hullBonus, timeBonus };
+    this.result = { won, score: this.score, sunk: this.sunk, wave: this.wave, time: this.time, hullBonus, timeBonus, coins: this.coins, tasks: this.tasks };
     this.events.push({ kind: "end", won });
   }
 }
